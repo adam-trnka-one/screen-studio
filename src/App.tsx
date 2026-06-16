@@ -202,46 +202,58 @@ export default function App() {
       </div>
 
       {recorder.recording && (
-        <div className="result-bar">
-          <video
-            className="result-preview"
-            src={recorder.recording.url}
-            controls
-          />
-          <div className="result-meta">
-            <strong>Recording ready</strong>
-            <span>{formatTime(recorder.recording.durationMs)}</span>
-          </div>
-          <div className="result-actions">
-            <a
-              className="btn"
-              href={recorder.recording.url}
-              download={`${baseName}.webm`}
-            >
-              Download WebM
-            </a>
-            {mp4State.status === "done" && mp4State.url ? (
-              <a className="btn" href={mp4State.url} download={`${baseName}.mp4`}>
-                Download MP4
-              </a>
-            ) : (
+        <div className="result-overlay" role="dialog" aria-label="Recording ready">
+          <div className="result-card">
+            <header className="result-card-head">
+              <div className="result-meta">
+                <strong>Recording ready</strong>
+                <span>{formatTime(recorder.recording.durationMs)}</span>
+              </div>
               <button
-                className="btn"
-                onClick={handleConvertMp4}
-                disabled={mp4State.status === "converting"}
+                className="icon-btn"
+                aria-label="Discard recording"
+                onClick={recorder.clearRecording}
               >
-                {mp4State.status === "converting"
-                  ? `Converting… ${Math.round(mp4State.progress * 100)}%`
-                  : "Convert to MP4"}
+                ✕
               </button>
+            </header>
+            <video
+              className="result-preview"
+              src={recorder.recording.url}
+              controls
+              autoPlay
+            />
+            <div className="result-actions">
+              <a
+                className="btn primary"
+                href={recorder.recording.url}
+                download={`${baseName}.webm`}
+              >
+                ↓ Download WebM
+              </a>
+              {mp4State.status === "done" && mp4State.url ? (
+                <a className="btn primary" href={mp4State.url} download={`${baseName}.mp4`}>
+                  ↓ Download MP4
+                </a>
+              ) : (
+                <button
+                  className="btn"
+                  onClick={handleConvertMp4}
+                  disabled={mp4State.status === "converting"}
+                >
+                  {mp4State.status === "converting"
+                    ? `Converting… ${Math.round(mp4State.progress * 100)}%`
+                    : "Convert to MP4"}
+                </button>
+              )}
+              <button className="btn ghost" onClick={recorder.clearRecording}>
+                Discard
+              </button>
+            </div>
+            {mp4State.status === "error" && (
+              <span className="result-error">MP4 failed: {mp4State.error}</span>
             )}
-            <button className="btn ghost" onClick={recorder.clearRecording}>
-              Discard
-            </button>
           </div>
-          {mp4State.status === "error" && (
-            <span className="result-error">MP4 failed: {mp4State.error}</span>
-          )}
         </div>
       )}
     </div>

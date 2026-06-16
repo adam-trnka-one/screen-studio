@@ -373,26 +373,53 @@ select {
   gap: 6px;
 }
 
-/* Result bar */
-.result-bar {
+/* Result card (shown when a recording is ready) */
+.result-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 12px 18px;
-  border-top: 1px solid var(--border);
+  justify-content: center;
+  background: rgba(5, 7, 11, 0.7);
+  backdrop-filter: blur(4px);
+  padding: 24px;
+}
+
+.result-card {
+  width: min(560px, 100%);
   background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.result-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
 }
 
 .result-preview {
-  height: 64px;
-  border-radius: 8px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
   background: #000;
+  display: block;
 }
 
 .result-meta {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.result-meta strong {
+  font-size: 15px;
 }
 
 .result-meta span {
@@ -402,9 +429,37 @@ select {
 }
 
 .result-actions {
-  margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.result-actions .btn {
+  flex: 1 1 auto;
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.icon-btn {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--muted);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
 }
 
 .result-error {
