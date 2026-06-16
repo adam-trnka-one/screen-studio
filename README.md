@@ -20,12 +20,17 @@ video file — all client-side, no server, no upload.
   - background color **and** background image (shown in the padding area)
   - drop shadow
   - camera can be rendered as a circle and/or mirrored
+- **Virtual camera background**: real-time person segmentation (MediaPipe Selfie
+  Segmenter) removes your real background and replaces it with an image, a solid
+  color, or a blur of the real scene — like Zoom/Loom backgrounds.
 - **Layouts**: screen full-frame with camera PiP, camera full-frame with screen
   PiP, screen only, or camera only. PiP size and corner are adjustable.
-- **Camera background image** and a global **stage background** (color or image).
+- **Stage background** (color or image) behind everything.
 - **Single-file output**: the screen, styled camera, and mixed audio are baked
   onto a `<canvas>` and recorded with `MediaRecorder` to a `.webm` you can
   preview and download.
+- **MP4 export**: convert the recording to H.264/AAC `.mp4` in the browser via
+  ffmpeg.wasm (no upload), in addition to the native WebM download.
 
 ## How it works
 
@@ -58,20 +63,29 @@ Best in Chromium-based browsers (Chrome/Edge), which support `getDisplayMedia`
 with system/tab audio and VP9 recording. Firefox works but cannot capture system
 audio. Safari support for display capture and `MediaRecorder` webm is limited.
 
+The virtual background model (MediaPipe WASM + `.tflite`) and the MP4 transcoder
+(ffmpeg.wasm core) are fetched from public CDNs at runtime the first time you use
+each feature, so those two need network access. If the segmentation model can't
+load, the app falls back to showing the raw camera. The single-threaded ffmpeg
+core is used so MP4 export works without special COOP/COEP headers.
+
 ## Project structure
 
 ```
 src/
   compositor.ts          canvas drawing engine (layers, rounding, padding, bg)
+  segmentation.ts        MediaPipe selfie segmenter -> virtual background canvas
+  mp4.ts                 ffmpeg.wasm webm -> mp4 transcode (lazy loaded)
   defaults.ts            frame size + default studio settings
   types.ts               shared settings/types
   hooks/
     useMediaDevices.ts   enumerate cameras & microphones
     useStudioMedia.ts    screen/camera/mic stream lifecycle
+    useCameraProcessor.ts runs segmentation -> processed camera frame
     useRecorder.ts       canvas + mixed-audio -> MediaRecorder -> webm
   components/
     Stage.tsx            canvas + render loop
     Sidebar.tsx          all controls
     controls.tsx         reusable toggle/slider/color/image/segmented inputs
-  App.tsx                wiring + record/download UI
+  App.tsx                wiring + record/download/MP4 UI
 ```

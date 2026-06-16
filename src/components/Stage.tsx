@@ -6,6 +6,7 @@ import type { StudioSettings } from "../types";
 interface StageProps {
   screenVideo: HTMLVideoElement;
   cameraVideo: HTMLVideoElement;
+  cameraFrame: CanvasImageSource | null;
   screenActive: boolean;
   cameraActive: boolean;
   settings: StudioSettings;
@@ -15,6 +16,7 @@ interface StageProps {
 export function Stage({
   screenVideo,
   cameraVideo,
+  cameraFrame,
   screenActive,
   cameraActive,
   settings,
@@ -27,6 +29,7 @@ export function Stage({
   const latest = useRef({
     screenVideo,
     cameraVideo,
+    cameraFrame,
     screenActive,
     cameraActive,
     settings,
@@ -34,6 +37,7 @@ export function Stage({
   latest.current = {
     screenVideo,
     cameraVideo,
+    cameraFrame,
     screenActive,
     cameraActive,
     settings,
@@ -50,7 +54,11 @@ export function Stage({
       const cur = latest.current;
       drawFrame(ctx, canvas.width, canvas.height, {
         screen: { el: cur.screenVideo, ready: cur.screenActive },
-        camera: { el: cur.cameraVideo, ready: cur.cameraActive },
+        camera: {
+          el: cur.cameraVideo,
+          ready: cur.cameraActive,
+          frame: cur.cameraFrame,
+        },
         settings: cur.settings,
       });
       raf = requestAnimationFrame(render);

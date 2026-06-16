@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { Stage } from "./components/Stage";
 import { defaultSettings } from "./defaults";
+import { useCameraProcessor } from "./hooks/useCameraProcessor";
 import { useMediaDevices } from "./hooks/useMediaDevices";
 import { useRecorder } from "./hooks/useRecorder";
 import { useStudioMedia } from "./hooks/useStudioMedia";
+import { convertWebmToMp4 } from "./mp4";
 import type { StudioSettings } from "./types";
 
 function formatTime(ms: number): string {
@@ -22,9 +24,21 @@ export default function App() {
   const [selectedCamera, setSelectedCamera] = useState("");
   const [selectedMic, setSelectedMic] = useState("");
 
+  const [mp4State, setMp4State] = useState<{
+    status: "idle" | "converting" | "done" | "error";
+    progress: number;
+    url: string | null;
+    error?: string;
+  }>({ status: "idle", progress: 0, url: null });
+
   const { devices, refresh } = useMediaDevices();
   const media = useStudioMedia(refresh);
   const recorder = useRecorder(canvas, media.getAudioStreams);
+  const processedCamera = useCameraProcessor(
+    media.cameraVideo,
+    media.cameraActive,
+    settings.camera,
+  );
 
   // Start/stop the camera as the toggle or device selection changes.
   useEffect(() => {
@@ -60,10 +74,40 @@ export default function App() {
     media.startScreen(settings.audio.systemAudioEnabled);
   }, [media, settings.audio.systemAudioEnabled]);
 
-  const downloadName = useMemo(
-    () => `screen-studio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.webm`,
+  const baseName = useMemo(
+    () => `screen-studio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}`,
     [recorder.recording],
   );
+
+  // Reset any prior MP4 conversion whenever the recording changes.
+  useEffect(() => {
+    setMp4State((prev) => {
+      if (prev.url) URL.revokeObjectURL(prev.url);
+      return { status: "idle", progress: 0, url: null };
+    });
+  }, [recorder.recording]);
+
+  const handleConvertMp4 = useCallback(async () => {
+    if (!recorder.recording) return;
+    setMp4State({ status: "converting", progress: 0, url: null });
+    try {
+      const mp4 = await convertWebmToMp4(recorder.recording.blob, (p) =>
+        setMp4State((s) => ({ ...s, progress: p })),
+      );
+      setMp4State({
+        status: "done",
+        progress: 1,
+        url: URL.createObjectURL(mp4),
+      });
+    } catch (e) {
+      setMp4State({
+        status: "error",
+        progress: 0,
+        url: null,
+        error: (e as Error).message,
+      });
+    }
+  }, [recorder.recording]);
 
   const canRecord =
     (settings.screen.enabled && media.screenActive) ||
@@ -119,11 +163,20 @@ export default function App() {
           <Stage
             screenVideo={media.screenVideo}
             cameraVideo={media.cameraVideo}
+            cameraFrame={processedCamera.canvas}
             screenActive={media.screenActive}
             cameraActive={media.cameraActive}
             settings={settings}
             onCanvasReady={setCanvas}
           />
+          {settings.camera.virtualBackground && processedCamera.loading && (
+            <div className="stage-hint">Loading background model…</div>
+          )}
+          {settings.camera.virtualBackground && processedCamera.failed && (
+            <div className="error-banner">
+              Couldn't load the background model (offline?). Showing raw camera.
+            </div>
+          )}
           {!canRecord && (
             <div className="stage-hint">
               Choose a screen / window or enable your camera to begin.
@@ -144,13 +197,35 @@ export default function App() {
             <span>{formatTime(recorder.recording.durationMs)}</span>
           </div>
           <div className="result-actions">
-            <a className="btn" href={recorder.recording.url} download={downloadName}>
-              Download
+            <a
+              className="btn"
+              href={recorder.recording.url}
+              download={`${baseName}.webm`}
+            >
+              Download WebM
             </a>
+            {mp4State.status === "done" && mp4State.url ? (
+              <a className="btn" href={mp4State.url} download={`${baseName}.mp4`}>
+                Download MP4
+              </a>
+            ) : (
+              <button
+                className="btn"
+                onClick={handleConvertMp4}
+                disabled={mp4State.status === "converting"}
+              >
+                {mp4State.status === "converting"
+                  ? `Converting… ${Math.round(mp4State.progress * 100)}%`
+                  : "Convert to MP4"}
+              </button>
+            )}
             <button className="btn ghost" onClick={recorder.clearRecording}>
               Discard
             </button>
           </div>
+          {mp4State.status === "error" && (
+            <span className="result-error">MP4 failed: {mp4State.error}</span>
+          )}
         </div>
       )}
     </div>

@@ -32,6 +32,8 @@ export const defaultSettings: StudioSettings = {
     shadow: 28,
     circle: true,
     mirror: true,
+    virtualBackground: false,
+    backgroundBlur: 0,
   },
   audio: {
     micEnabled: true,

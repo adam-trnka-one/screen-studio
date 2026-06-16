@@ -406,3 +406,15 @@ select {
   display: flex;
   gap: 8px;
 }
+
+.result-error {
+  color: #ffd2d2;
+  font-size: 13px;
+}
+
+.hint-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}

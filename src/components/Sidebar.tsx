@@ -175,6 +175,28 @@ export function Sidebar({
             onChange={(mirror) => patchCamera({ mirror })}
           />
         </div>
+        <Toggle
+          label="Virtual background (remove real bg)"
+          checked={settings.camera.virtualBackground}
+          onChange={(virtualBackground) => patchCamera({ virtualBackground })}
+        />
+        {settings.camera.virtualBackground && (
+          <>
+            <Slider
+              label="Background blur"
+              value={settings.camera.backgroundBlur}
+              min={0}
+              max={30}
+              unit="px"
+              onChange={(backgroundBlur) => patchCamera({ backgroundBlur })}
+            />
+            <p className="hint-text">
+              {settings.camera.backgroundBlur > 0
+                ? "Blurring your real background. Set blur to 0 to use a color or image instead."
+                : "Your real background is replaced by the background image (or color) below."}
+            </p>
+          </>
+        )}
         {!settings.camera.circle && (
           <Slider
             label="Corner radius"

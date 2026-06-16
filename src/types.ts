@@ -38,6 +38,11 @@ export interface CameraSettings extends LayerStyle {
   corner: Corner;
   /** Mirror the camera horizontally (selfie view). */
   mirror: boolean;
+  /** Replace the real background behind the person via segmentation. */
+  virtualBackground: boolean;
+  /** When virtual background is on, blur the real background by this many px
+   *  instead of replacing it with the color/image (0 = use color/image). */
+  backgroundBlur: number;
 }
 
 export interface ScreenSettings extends LayerStyle {

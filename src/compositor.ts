@@ -8,6 +8,9 @@ import type {
 export interface VideoSource {
   el: HTMLVideoElement | null;
   ready: boolean;
+  /** Optional pre-processed frame (e.g. camera with virtual background) drawn
+   *  instead of the raw video element. */
+  frame?: CanvasImageSource | null;
 }
 
 export interface CompositorInputs {
@@ -55,18 +58,38 @@ function roundedRectPath(
   ctx.closePath();
 }
 
-/** Draws `video` to fill `rect` using object-fit: cover semantics. */
-function drawVideoCover(
+/** A drawable frame plus its intrinsic dimensions. */
+interface Frame {
+  src: CanvasImageSource;
+  w: number;
+  h: number;
+}
+
+/** Resolves the best frame for a source: a pre-processed frame if present,
+ *  otherwise the raw video element. Returns null if nothing is drawable. */
+function frameOf(source: VideoSource): Frame | null {
+  if (source.frame) {
+    const f = source.frame as HTMLCanvasElement | HTMLVideoElement;
+    const w = "videoWidth" in f ? f.videoWidth : f.width;
+    const h = "videoHeight" in f ? f.videoHeight : f.height;
+    if (w && h) return { src: source.frame, w, h };
+  }
+  const el = source.el;
+  if (el && el.videoWidth) return { src: el, w: el.videoWidth, h: el.videoHeight };
+  return null;
+}
+
+/** Draws `frame` to fill `rect` using object-fit: cover semantics. */
+function drawFrameCover(
   ctx: CanvasRenderingContext2D,
-  video: HTMLVideoElement,
+  frame: Frame,
   x: number,
   y: number,
   w: number,
   h: number,
   mirror = false,
 ) {
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
+  const { src, w: vw, h: vh } = frame;
   if (!vw || !vh) return;
 
   const scale = Math.max(w / vw, h / vh);
@@ -81,7 +104,7 @@ function drawVideoCover(
     ctx.translate(2 * x + w, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(video, dx, dy, dw, dh);
+  ctx.drawImage(src, dx, dy, dw, dh);
   ctx.restore();
 }
 
@@ -140,7 +163,7 @@ function drawLayer(
   ctx: CanvasRenderingContext2D,
   rect: Rect,
   style: LayerStyle,
-  video: HTMLVideoElement | null,
+  frame: Frame | null,
   mirror = false,
 ) {
   const { x, y, w, h } = rect;
@@ -182,8 +205,8 @@ function drawLayer(
   ctx.save();
   roundedRectPath(ctx, ix, iy, iw, ih, innerRadius);
   ctx.clip();
-  if (video && video.videoWidth) {
-    drawVideoCover(ctx, video, ix, iy, iw, ih, mirror);
+  if (frame) {
+    drawFrameCover(ctx, frame, ix, iy, iw, ih, mirror);
   }
   ctx.restore();
 }
@@ -208,10 +231,9 @@ export function drawFrame(
 
   const fullRect: Rect = { x: 0, y: 0, w: width, h: height };
 
-  const cameraAspect =
-    camera.el && camera.el.videoWidth
-      ? camera.el.videoWidth / camera.el.videoHeight
-      : 16 / 9;
+  const screenFrame = frameOf(screen);
+  const cameraFrame = frameOf(camera);
+  const cameraAspect = cameraFrame ? cameraFrame.w / cameraFrame.h : 16 / 9;
 
   // Decide effective layout based on what's actually available.
   let layout = settings.layout;
@@ -221,18 +243,18 @@ export function drawFrame(
   if (layout === "camera-only" && !cameraOn && screenOn) layout = "screen-only";
 
   const drawScreenFull = () =>
-    drawLayer(ctx, fullRect, settings.screen, screen.el);
+    drawLayer(ctx, fullRect, settings.screen, screenFrame);
   const drawCameraFull = () =>
-    drawLayer(ctx, fullRect, settings.camera, camera.el, settings.camera.mirror);
+    drawLayer(ctx, fullRect, settings.camera, cameraFrame, settings.camera.mirror);
 
   const drawScreenPip = () => {
     const rect = pipRect(width, height, settings.screen.size, settings.screen.corner, 16 / 9);
-    drawLayer(ctx, rect, settings.screen, screen.el);
+    drawLayer(ctx, rect, settings.screen, screenFrame);
   };
   const drawCameraPip = () => {
     const aspect = settings.camera.circle ? 1 : cameraAspect;
     const rect = pipRect(width, height, settings.camera.size, settings.camera.corner, aspect);
-    drawLayer(ctx, rect, settings.camera, camera.el, settings.camera.mirror);
+    drawLayer(ctx, rect, settings.camera, cameraFrame, settings.camera.mirror);
   };
 
   switch (layout) {
