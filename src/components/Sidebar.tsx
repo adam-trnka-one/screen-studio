@@ -247,12 +247,28 @@ export function Sidebar({
           />
         )}
         {settings.layout === "screen-main" && (
-          <Segmented
-            label="Overlay corner"
-            value={settings.camera.corner}
-            options={cornerOptions}
-            onChange={(corner) => patchCamera({ corner })}
-          />
+          <>
+            <Segmented
+              label="Overlay corner"
+              value={settings.camera.corner}
+              options={cornerOptions}
+              onChange={(corner) => patchCamera({ corner, position: null })}
+            />
+            <p className="hint-text">
+              {settings.camera.position
+                ? "Custom position set — drag the bubble in the preview to move it."
+                : "Drag the camera bubble in the preview to place it freely."}
+            </p>
+            {settings.camera.position && (
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={() => patchCamera({ position: null })}
+              >
+                Reset to corner
+              </button>
+            )}
+          </>
         )}
       </Section>
 
@@ -287,6 +303,42 @@ export function Sidebar({
             }))
           }
         />
+      </Section>
+
+      <Section
+        title="Click highlights"
+        right={
+          <Toggle
+            label=""
+            checked={settings.clicks.enabled}
+            onChange={(enabled) =>
+              setSettings((s) => ({ ...s, clicks: { ...s.clicks, enabled } }))
+            }
+          />
+        }
+      >
+        <ColorField
+          label="Color"
+          value={settings.clicks.color}
+          onChange={(color) =>
+            setSettings((s) => ({ ...s, clicks: { ...s.clicks, color } }))
+          }
+        />
+        <Slider
+          label="Size"
+          value={settings.clicks.size}
+          min={0.015}
+          max={0.08}
+          step={0.005}
+          onChange={(size) =>
+            setSettings((s) => ({ ...s, clicks: { ...s.clicks, size } }))
+          }
+        />
+        <p className="hint-text">
+          Highlights your clicks on the recording. The browser only sees clicks
+          while the cursor is over this app, and positions line up best when you
+          share your <strong>whole screen</strong>.
+        </p>
       </Section>
 
       <Section title="Stage background">

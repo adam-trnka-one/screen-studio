@@ -1,4 +1,6 @@
 import type {
+  ClickRipple,
+  ClickSettings,
   Corner,
   LayerStyle,
   StudioSettings,
@@ -17,6 +19,8 @@ export interface CompositorInputs {
   screen: VideoSource;
   camera: VideoSource;
   settings: StudioSettings;
+  /** Recent clicks to visualize (empty when the feature is off). */
+  clicks?: ClickRipple[];
 }
 
 /**
@@ -154,6 +158,46 @@ function pipRect(
   return { x, y, w, h };
 }
 
+/** Builds a PiP rect centered on a normalized (0..1) point, clamped on-frame. */
+function pipRectFromCenter(
+  frameW: number,
+  frameH: number,
+  fraction: number,
+  center: { x: number; y: number },
+  aspect: number,
+): Rect {
+  const w = Math.round(frameW * fraction);
+  const h = Math.round(w / aspect);
+  let x = Math.round(center.x * frameW - w / 2);
+  let y = Math.round(center.y * frameH - h / 2);
+  x = Math.max(0, Math.min(x, frameW - w));
+  y = Math.max(0, Math.min(y, frameH - h));
+  return { x, y, w, h };
+}
+
+/** The camera bubble's aspect ratio given its settings and source. */
+function cameraAspectOf(settings: StudioSettings, cameraAspect: number): number {
+  return settings.camera.circle ? 1 : cameraAspect;
+}
+
+/**
+ * Returns the on-frame rect of the draggable camera bubble, or null when the
+ * camera isn't shown as an overlay (so there's nothing to drag). Shared by the
+ * compositor and the drag hit-testing in the UI.
+ */
+export function cameraOverlayRect(
+  frameW: number,
+  frameH: number,
+  settings: StudioSettings,
+  cameraAspect: number,
+): Rect | null {
+  if (settings.layout !== "screen-main" || !settings.camera.enabled) return null;
+  const aspect = cameraAspectOf(settings, cameraAspect);
+  return settings.camera.position
+    ? pipRectFromCenter(frameW, frameH, settings.camera.size, settings.camera.position, aspect)
+    : pipRect(frameW, frameH, settings.camera.size, settings.camera.corner, aspect);
+}
+
 /**
  * Draws one styled layer (screen or camera): optional drop shadow, a rounded
  * background (color + optional image) in the padding area, then the video
@@ -211,6 +255,47 @@ function drawLayer(
   ctx.restore();
 }
 
+/** How long a click ripple stays visible. */
+const CLICK_DURATION_MS = 650;
+
+/** Draws fading, expanding ripples for recent clicks, clipped to `rect`. */
+function drawClicks(
+  ctx: CanvasRenderingContext2D,
+  rect: Rect,
+  clicks: ClickRipple[],
+  style: ClickSettings,
+  now: number,
+  frameW: number,
+) {
+  const maxR = frameW * style.size;
+  ctx.save();
+  roundedRectPath(ctx, rect.x, rect.y, rect.w, rect.h, 0);
+  ctx.clip();
+  for (const c of clicks) {
+    const p = (now - c.t) / CLICK_DURATION_MS;
+    if (p < 0 || p > 1) continue;
+    const cx = rect.x + c.x * rect.w;
+    const cy = rect.y + c.y * rect.h;
+    const ease = 1 - Math.pow(1 - p, 2);
+
+    // Expanding ring.
+    ctx.globalAlpha = (1 - p) * 0.8;
+    ctx.lineWidth = Math.max(2, maxR * 0.12);
+    ctx.strokeStyle = style.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * (0.3 + ease), 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Solid core that fades quickly.
+    ctx.globalAlpha = Math.max(0, 1 - p * 2) * 0.6;
+    ctx.fillStyle = style.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** Renders one full frame of the studio output onto `ctx`. */
 export function drawFrame(
   ctx: CanvasRenderingContext2D,
@@ -218,7 +303,7 @@ export function drawFrame(
   height: number,
   inputs: CompositorInputs,
 ) {
-  const { screen, camera, settings } = inputs;
+  const { screen, camera, settings, clicks } = inputs;
 
   // Stage background.
   ctx.fillStyle = settings.stage.backgroundColor;
@@ -247,30 +332,47 @@ export function drawFrame(
   const drawCameraFull = () =>
     drawLayer(ctx, fullRect, settings.camera, cameraFrame, settings.camera.mirror);
 
-  const drawScreenPip = () => {
-    const rect = pipRect(width, height, settings.screen.size, settings.screen.corner, 16 / 9);
-    drawLayer(ctx, rect, settings.screen, screenFrame);
-  };
+  const screenPipRect = () =>
+    pipRect(width, height, settings.screen.size, settings.screen.corner, 16 / 9);
   const drawCameraPip = () => {
-    const aspect = settings.camera.circle ? 1 : cameraAspect;
-    const rect = pipRect(width, height, settings.camera.size, settings.camera.corner, aspect);
+    const rect = cameraOverlayRect(width, height, settings, cameraAspect)!;
     drawLayer(ctx, rect, settings.camera, cameraFrame, settings.camera.mirror);
   };
 
+  // Track where the screen ended up so clicks land on the right region.
+  let screenRect: Rect | null = null;
+
   switch (layout) {
     case "screen-main":
-      if (screenOn) drawScreenFull();
-      if (cameraOn) drawCameraPip();
+      if (screenOn) {
+        drawScreenFull();
+        screenRect = fullRect;
+      }
       break;
     case "camera-main":
       if (cameraOn) drawCameraFull();
-      if (screenOn) drawScreenPip();
+      if (screenOn) {
+        const rect = screenPipRect();
+        drawLayer(ctx, rect, settings.screen, screenFrame);
+        screenRect = rect;
+      }
       break;
     case "screen-only":
-      if (screenOn) drawScreenFull();
+      if (screenOn) {
+        drawScreenFull();
+        screenRect = fullRect;
+      }
       break;
     case "camera-only":
       if (cameraOn) drawCameraFull();
       break;
   }
+
+  // Click highlights sit above the screen but below the camera bubble.
+  if (settings.clicks.enabled && clicks && clicks.length && screenRect) {
+    drawClicks(ctx, screenRect, clicks, settings.clicks, performance.now(), width);
+  }
+
+  // Camera bubble on top in the screen-main layout.
+  if (layout === "screen-main" && cameraOn) drawCameraPip();
 }

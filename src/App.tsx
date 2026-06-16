@@ -3,6 +3,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Stage } from "./components/Stage";
 import { defaultSettings } from "./defaults";
 import { useCameraProcessor } from "./hooks/useCameraProcessor";
+import { useClickTracker } from "./hooks/useClickTracker";
 import { useMediaDevices } from "./hooks/useMediaDevices";
 import { useRecorder } from "./hooks/useRecorder";
 import { useStudioMedia } from "./hooks/useStudioMedia";
@@ -38,6 +39,13 @@ export default function App() {
     media.cameraVideo,
     media.cameraActive,
     settings.camera,
+  );
+  const clicksRef = useClickTracker(settings.clicks.enabled);
+
+  const handleCameraMove = useCallback(
+    (position: { x: number; y: number }) =>
+      setSettings((s) => ({ ...s, camera: { ...s.camera, position } })),
+    [],
   );
 
   // Start/stop the camera as the toggle or device selection changes.
@@ -167,6 +175,8 @@ export default function App() {
             screenActive={media.screenActive}
             cameraActive={media.cameraActive}
             settings={settings}
+            clicksRef={clicksRef}
+            onCameraMove={handleCameraMove}
             onCanvasReady={setCanvas}
           />
           {settings.camera.virtualBackground && processedCamera.loading && (

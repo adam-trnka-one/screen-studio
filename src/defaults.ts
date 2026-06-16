@@ -34,9 +34,15 @@ export const defaultSettings: StudioSettings = {
     mirror: true,
     virtualBackground: false,
     backgroundBlur: 0,
+    position: null,
   },
   audio: {
     micEnabled: true,
     systemAudioEnabled: true,
+  },
+  clicks: {
+    enabled: false,
+    color: "#5b8cff",
+    size: 0.035,
   },
 };

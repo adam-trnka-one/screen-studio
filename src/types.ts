@@ -43,6 +43,17 @@ export interface CameraSettings extends LayerStyle {
   /** When virtual background is on, blur the real background by this many px
    *  instead of replacing it with the color/image (0 = use color/image). */
   backgroundBlur: number;
+  /** Free-drag position of the camera bubble as a normalized center (0..1).
+   *  When null, the bubble snaps to `corner` instead. */
+  position: { x: number; y: number } | null;
+}
+
+/** Click-highlight overlay drawn on top of the screen. */
+export interface ClickSettings {
+  enabled: boolean;
+  color: string;
+  /** Ripple radius as a fraction of the frame width. */
+  size: number;
 }
 
 export interface ScreenSettings extends LayerStyle {
@@ -72,6 +83,16 @@ export interface StudioSettings {
   screen: ScreenSettings;
   camera: CameraSettings;
   audio: AudioSettings;
+  clicks: ClickSettings;
+}
+
+/** A single recorded click, with normalized screen-space position and time. */
+export interface ClickRipple {
+  /** Normalized position in OS-screen space (0..1). */
+  x: number;
+  y: number;
+  /** Timestamp (performance.now()) when the click happened. */
+  t: number;
 }
 
 export interface DeviceOption {

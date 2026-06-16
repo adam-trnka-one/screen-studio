@@ -24,7 +24,13 @@ video file — all client-side, no server, no upload.
   Segmenter) removes your real background and replaces it with an image, a solid
   color, or a blur of the real scene — like Zoom/Loom backgrounds.
 - **Layouts**: screen full-frame with camera PiP, camera full-frame with screen
-  PiP, screen only, or camera only. PiP size and corner are adjustable.
+  PiP, screen only, or camera only. PiP size and corner are adjustable, and the
+  camera bubble can be **dragged anywhere** in the preview (or snapped to a
+  corner).
+- **Click highlights**: optionally draw a ripple at each mouse click on the
+  recording, with adjustable color and size. (Browser limitation: clicks are
+  only observable while the cursor is over this app, and positions align best
+  with a whole-screen capture — see Browser support.)
 - **Stage background** (color or image) behind everything.
 - **Single-file output**: the screen, styled camera, and mixed audio are baked
   onto a `<canvas>` and recorded with `MediaRecorder` to a `.webm` you can
