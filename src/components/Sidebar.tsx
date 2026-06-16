@@ -90,6 +90,15 @@ export function Sidebar({
             </button>
           )}
         </div>
+        <Segmented
+          label="Display"
+          value={settings.screen.fit}
+          options={[
+            { value: "contain", label: "Fit (show all)" },
+            { value: "cover", label: "Fill (crop)" },
+          ]}
+          onChange={(fit) => patchScreen({ fit })}
+        />
         <Slider
           label="Corner radius"
           value={settings.screen.borderRadius}
@@ -237,11 +246,11 @@ export function Sidebar({
           settings.layout === "camera-only") && (
           <Slider
             label={
-              settings.layout === "camera-only" ? "Frame size" : "Overlay size"
+              settings.layout === "camera-only" ? "Frame size" : "Bubble size"
             }
             value={settings.camera.size}
-            min={0.12}
-            max={0.5}
+            min={0.1}
+            max={0.6}
             step={0.01}
             onChange={(size) => patchCamera({ size })}
           />
@@ -255,9 +264,9 @@ export function Sidebar({
               onChange={(corner) => patchCamera({ corner, position: null })}
             />
             <p className="hint-text">
-              {settings.camera.position
-                ? "Custom position set — drag the bubble in the preview to move it."
-                : "Drag the camera bubble in the preview to place it freely."}
+              Drag the bubble in the preview to move it, or scroll over it to
+              resize.
+              {settings.camera.position ? " Custom position set." : ""}
             </p>
             {settings.camera.position && (
               <button

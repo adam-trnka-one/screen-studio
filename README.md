@@ -24,9 +24,12 @@ video file — all client-side, no server, no upload.
   Segmenter) removes your real background and replaces it with an image, a solid
   color, or a blur of the real scene — like Zoom/Loom backgrounds.
 - **Layouts**: screen full-frame with camera PiP, camera full-frame with screen
-  PiP, screen only, or camera only. PiP size and corner are adjustable, and the
+  PiP, screen only, or camera only. PiP size and corner are adjustable, the
   camera bubble can be **dragged anywhere** in the preview (or snapped to a
-  corner).
+  corner), and **resized** via its slider or by scrolling over it.
+- **Screen display mode**: "Fit (show all)" letterboxes the shared screen so
+  nothing is cropped (default — fixes top/bottom cut-off on non-16:9 screens),
+  or "Fill (crop)" zooms it to fill the frame.
 - **Click highlights**: optionally draw a ripple at each mouse click on the
   recording, with adjustable color and size. (Browser limitation: clicks are
   only observable while the cursor is over this app, and positions align best

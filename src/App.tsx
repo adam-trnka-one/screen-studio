@@ -47,6 +47,11 @@ export default function App() {
       setSettings((s) => ({ ...s, camera: { ...s.camera, position } })),
     [],
   );
+  const handleCameraResize = useCallback(
+    (size: number) =>
+      setSettings((s) => ({ ...s, camera: { ...s.camera, size } })),
+    [],
+  );
 
   // Start/stop the camera as the toggle or device selection changes.
   useEffect(() => {
@@ -177,6 +182,7 @@ export default function App() {
             settings={settings}
             clicksRef={clicksRef}
             onCameraMove={handleCameraMove}
+            onCameraResize={handleCameraResize}
             onCanvasReady={setCanvas}
           />
           {settings.camera.virtualBackground && processedCamera.loading && (

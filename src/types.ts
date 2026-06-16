@@ -26,6 +26,9 @@ export interface LayerStyle {
   backgroundImage: string | null;
   /** Drop-shadow blur in px. 0 disables the shadow. */
   shadow: number;
+  /** How the video fills its box: "contain" shows all of it (letterboxed),
+   *  "cover" fills the box and crops the overflow. */
+  fit: "contain" | "cover";
   /** Camera-only: render the camera as a circle instead of a rounded rect. */
   circle?: boolean;
 }

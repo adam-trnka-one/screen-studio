@@ -12,6 +12,7 @@ interface StageProps {
   settings: StudioSettings;
   clicksRef: MutableRefObject<ClickRipple[]>;
   onCameraMove: (center: { x: number; y: number }) => void;
+  onCameraResize: (size: number) => void;
   onCanvasReady: (canvas: HTMLCanvasElement | null) => void;
 }
 
@@ -24,6 +25,7 @@ export function Stage({
   settings,
   clicksRef,
   onCameraMove,
+  onCameraResize,
   onCanvasReady,
 }: StageProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -38,6 +40,7 @@ export function Stage({
     cameraActive,
     settings,
     onCameraMove,
+    onCameraResize,
   });
   latest.current = {
     screenVideo,
@@ -47,6 +50,7 @@ export function Stage({
     cameraActive,
     settings,
     onCameraMove,
+    onCameraResize,
   };
 
   useEffect(() => {
@@ -74,17 +78,50 @@ export function Stage({
     return () => cancelAnimationFrame(raf);
   }, [clicksRef]);
 
-  // --- Drag the camera bubble ---------------------------------------------
+  // Scroll over the camera bubble to resize it (non-passive so we can stop the
+  // page from scrolling while doing it).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      const cur = latest.current;
+      if (!cur.cameraActive) return;
+      const { x, y } = clientToCanvas(canvas, e.clientX, e.clientY);
+      const aspect = cur.cameraVideo.videoWidth
+        ? cur.cameraVideo.videoWidth / cur.cameraVideo.videoHeight
+        : 16 / 9;
+      const rect = cameraOverlayRect(FRAME_WIDTH, FRAME_HEIGHT, cur.settings, aspect);
+      if (
+        !rect ||
+        x < rect.x ||
+        x > rect.x + rect.w ||
+        y < rect.y ||
+        y > rect.y + rect.h
+      ) {
+        return;
+      }
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.05 : 0.95;
+      const next = Math.min(0.6, Math.max(0.1, cur.settings.camera.size * factor));
+      cur.onCameraResize(Number(next.toFixed(3)));
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // --- Drag / resize the camera bubble ------------------------------------
   const drag = useRef<{ dx: number; dy: number } | null>(null);
 
-  /** Maps a pointer event to intrinsic canvas (1920×1080) coordinates. */
-  const toCanvas = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
+  /** Maps client coords to intrinsic canvas (1920×1080) coordinates. */
+  const clientToCanvas = (el: HTMLCanvasElement, clientX: number, clientY: number) => {
+    const r = el.getBoundingClientRect();
     return {
-      x: ((e.clientX - r.left) / r.width) * FRAME_WIDTH,
-      y: ((e.clientY - r.top) / r.height) * FRAME_HEIGHT,
+      x: ((clientX - r.left) / r.width) * FRAME_WIDTH,
+      y: ((clientY - r.top) / r.height) * FRAME_HEIGHT,
     };
   };
+  const toCanvas = (e: React.PointerEvent<HTMLCanvasElement>) =>
+    clientToCanvas(e.currentTarget, e.clientX, e.clientY);
 
   const cameraAspect = () => {
     const v = latest.current.cameraVideo;

@@ -20,6 +20,7 @@ export const defaultSettings: StudioSettings = {
     backgroundColor: "#000000",
     backgroundImage: null,
     shadow: 24,
+    fit: "contain",
   },
   camera: {
     enabled: true,
@@ -30,6 +31,7 @@ export const defaultSettings: StudioSettings = {
     backgroundColor: "#111418",
     backgroundImage: null,
     shadow: 28,
+    fit: "cover",
     circle: true,
     mirror: true,
     virtualBackground: false,

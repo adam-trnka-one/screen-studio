@@ -83,20 +83,22 @@ function frameOf(source: VideoSource): Frame | null {
   return null;
 }
 
-/** Draws `frame` to fill `rect` using object-fit: cover semantics. */
-function drawFrameCover(
+/** Draws `frame` into `rect` using object-fit "cover" (crop) or "contain" (fit). */
+function drawFrameFit(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
   x: number,
   y: number,
   w: number,
   h: number,
+  fit: "contain" | "cover",
   mirror = false,
 ) {
   const { src, w: vw, h: vh } = frame;
   if (!vw || !vh) return;
 
-  const scale = Math.max(w / vw, h / vh);
+  const scale =
+    fit === "cover" ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh);
   const dw = vw * scale;
   const dh = vh * scale;
   const dx = x + (w - dw) / 2;
@@ -250,7 +252,7 @@ function drawLayer(
   roundedRectPath(ctx, ix, iy, iw, ih, innerRadius);
   ctx.clip();
   if (frame) {
-    drawFrameCover(ctx, frame, ix, iy, iw, ih, mirror);
+    drawFrameFit(ctx, frame, ix, iy, iw, ih, style.fit, mirror);
   }
   ctx.restore();
 }
@@ -258,10 +260,26 @@ function drawLayer(
 /** How long a click ripple stays visible. */
 const CLICK_DURATION_MS = 650;
 
-/** Draws fading, expanding ripples for recent clicks, clipped to `rect`. */
+/** The sub-rect the source actually occupies inside `rect` for a given fit. */
+function fittedRegion(rect: Rect, srcW: number, srcH: number, fit: "contain" | "cover"): Rect {
+  const scale =
+    fit === "cover"
+      ? Math.max(rect.w / srcW, rect.h / srcH)
+      : Math.min(rect.w / srcW, rect.h / srcH);
+  const w = srcW * scale;
+  const h = srcH * scale;
+  return { x: rect.x + (rect.w - w) / 2, y: rect.y + (rect.h - h) / 2, w, h };
+}
+
+/**
+ * Draws fading, expanding ripples for recent clicks. Positions are mapped into
+ * `posRect` (the area the screen content actually occupies) and clipped to
+ * `clipRect` (the visible layer box) so off-screen crops don't bleed out.
+ */
 function drawClicks(
   ctx: CanvasRenderingContext2D,
-  rect: Rect,
+  clipRect: Rect,
+  posRect: Rect,
   clicks: ClickRipple[],
   style: ClickSettings,
   now: number,
@@ -269,13 +287,13 @@ function drawClicks(
 ) {
   const maxR = frameW * style.size;
   ctx.save();
-  roundedRectPath(ctx, rect.x, rect.y, rect.w, rect.h, 0);
+  roundedRectPath(ctx, clipRect.x, clipRect.y, clipRect.w, clipRect.h, 0);
   ctx.clip();
   for (const c of clicks) {
     const p = (now - c.t) / CLICK_DURATION_MS;
     if (p < 0 || p > 1) continue;
-    const cx = rect.x + c.x * rect.w;
-    const cy = rect.y + c.y * rect.h;
+    const cx = posRect.x + c.x * posRect.w;
+    const cy = posRect.y + c.y * posRect.h;
     const ease = 1 - Math.pow(1 - p, 2);
 
     // Expanding ring.
@@ -369,8 +387,14 @@ export function drawFrame(
   }
 
   // Click highlights sit above the screen but below the camera bubble.
-  if (settings.clicks.enabled && clicks && clicks.length && screenRect) {
-    drawClicks(ctx, screenRect, clicks, settings.clicks, performance.now(), width);
+  if (settings.clicks.enabled && clicks && clicks.length && screenRect && screenFrame) {
+    const posRect = fittedRegion(
+      screenRect,
+      screenFrame.w,
+      screenFrame.h,
+      settings.screen.fit,
+    );
+    drawClicks(ctx, screenRect, posRect, clicks, settings.clicks, performance.now(), width);
   }
 
   // Camera bubble on top in the screen-main layout.
