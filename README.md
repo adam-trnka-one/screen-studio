@@ -40,6 +40,10 @@ video file — all client-side, no server, no upload.
   preview and download.
 - **MP4 export**: convert the recording to H.264/AAC `.mp4` in the browser via
   ffmpeg.wasm (no upload), in addition to the native WebM download.
+- **Dashboard & session library**: a landing dashboard to start a new session and
+  browse past recordings. Finished recordings are saved to **IndexedDB** (blobs
+  stay on-device) with a thumbnail, date, duration, and size — play, rename,
+  download, or delete them. Survives page reloads.
 
 ## How it works
 
@@ -85,6 +89,8 @@ src/
   compositor.ts          canvas drawing engine (layers, rounding, padding, bg)
   segmentation.ts        MediaPipe selfie segmenter -> virtual background canvas
   mp4.ts                 ffmpeg.wasm webm -> mp4 transcode (lazy loaded)
+  db.ts                  IndexedDB store for saved sessions (meta + blobs)
+  format.ts              duration / size / date formatting helpers
   defaults.ts            frame size + default studio settings
   types.ts               shared settings/types
   hooks/
@@ -92,9 +98,13 @@ src/
     useStudioMedia.ts    screen/camera/mic stream lifecycle
     useCameraProcessor.ts runs segmentation -> processed camera frame
     useRecorder.ts       canvas + mixed-audio -> MediaRecorder -> webm
+    useSessions.ts       load/save/rename/delete persisted sessions
+    useClickTracker.ts   records clicks for the highlight overlay
   components/
-    Stage.tsx            canvas + render loop
+    Dashboard.tsx        landing page: start a session + past-session library
+    Studio.tsx           the recording studio (capture, style, record)
+    Stage.tsx            canvas + render loop + camera drag/resize
     Sidebar.tsx          all controls
     controls.tsx         reusable toggle/slider/color/image/segmented inputs
-  App.tsx                wiring + record/download/MP4 UI
+  App.tsx                router between Dashboard and Studio
 ```
